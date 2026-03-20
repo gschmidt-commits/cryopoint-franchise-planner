@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Franchise Growth Planner – Cryopoint</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root {
+      /* RAL 9001 Cremeweiß */ --bg: #FDF4E3;
+      /* RAL 5013 Kobaltblau */ --primary: #1E3A5F; --primary-light: #2c5282;
+      /* Pantone 2995 */ --accent: #00AEEF; --accent-light: #5cc8f5; --accent-bg: #e6f7ff;
+      /* RAL 1011 Braunbeige */ --warm: #AF8A54; --warm-light: #c9a96e; --warm-bg: #faf3e8;
+      /* Neutrals derived from primary */
+      --card: #FFFFFF; --border: #e0d5c4; --border-light: #ede6d8;
+      --text: #1E3A5F; --text-light: #5a7a9a; --text-muted: #8a9bb0;
+      --radius: 10px;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+    .container { max-width: 1300px; margin: 0 auto; padding: 24px; }
+
+    .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
+    .header h1 { font-size: 24px; font-weight: 800; color: var(--primary); }
+    .header p { font-size: 13px; color: var(--text-light); margin-top: 2px; }
+    .header-brand { display: flex; align-items: center; gap: 20px; }
+    .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .controls label { font-size: 13px; color: var(--text-light); }
+    .controls select, .controls input[type="date"] { border: 1px solid var(--border); border-radius: 8px; padding: 7px 12px; font-size: 13px; background: var(--card); cursor: pointer; color: var(--text); }
+    .date-range { display: none; align-items: center; gap: 6px; }
+    .date-range.visible { display: flex; }
+
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px; }
+    .kpi-card { background: var(--card); border-radius: var(--radius); border: 1px solid var(--border); padding: 16px; text-align: center; }
+    .kpi-label { font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
+    .kpi-values { display: flex; justify-content: center; gap: 16px; align-items: center; }
+    .kpi-val { font-size: 18px; font-weight: 800; }
+    .kpi-sep { width: 1px; height: 24px; background: var(--border); }
+
+    .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+    .panel { background: var(--card); border-radius: var(--radius); border: 1px solid var(--border); padding: 20px; }
+    .panel-s1 { border-top: 3px solid var(--accent); }
+    .panel-s2 { border-top: 3px solid var(--warm); }
+    .panel-title { font-size: 16px; font-weight: 700; margin-bottom: 14px; border: none; background: transparent; outline: none; width: 100%; cursor: text; }
+    .panel-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .section-head { font-size: 11px; font-weight: 700; color: var(--primary); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border-light); }
+
+    .slider-row { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+    .slider-row label { font-size: 11px; color: var(--text-light); width: 105px; flex-shrink: 0; }
+    .slider-row input[type="range"] { flex: 1; height: 5px; -webkit-appearance: none; appearance: none; background: var(--border); border-radius: 3px; outline: none; cursor: pointer; min-width: 60px; }
+    .slider-row input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 2px solid var(--card); box-shadow: 0 1px 3px rgba(0,0,0,0.2); cursor: pointer; }
+    .slider-row input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 2px solid var(--card); box-shadow: 0 1px 3px rgba(0,0,0,0.2); cursor: pointer; }
+    .slider-row input[type="number"] { width: 58px; text-align: right; font-size: 11px; border: 1px solid var(--border); border-radius: 4px; padding: 2px 4px; background: var(--bg); color: var(--text); -moz-appearance: textfield; }
+    .slider-row input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+    .slider-row .suffix { font-size: 10px; color: var(--text-muted); width: 14px; }
+
+    .chart-area { background: var(--card); border-radius: var(--radius); border: 1px solid var(--border); padding: 20px; margin-bottom: 24px; }
+    .chart-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; gap: 8px; }
+    .chart-header h3 { font-size: 15px; font-weight: 700; color: var(--primary); }
+    .chart-header select { border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; font-size: 12px; background: var(--card); cursor: pointer; font-weight: 600; color: var(--text); }
+    .chart-canvas-wrap { position: relative; height: 340px; }
+
+    .summary { background: var(--card); border-radius: var(--radius); border: 1px solid var(--border); padding: 24px; margin-bottom: 20px; }
+    .summary h3 { font-size: 16px; font-weight: 800; color: var(--primary); margin-bottom: 16px; }
+    .summary table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .summary th { text-align: left; padding: 10px 14px; color: var(--text-muted); font-weight: 600; border-bottom: 2px solid var(--border); }
+    .summary th:not(:first-child) { text-align: right; }
+    .summary td { padding: 10px 14px; border-bottom: 1px solid var(--border-light); color: var(--text); }
+    .summary td:not(:first-child) { text-align: right; }
+    .summary tr.bold { font-weight: 700; background: var(--warm-bg); }
+    .summary .positive { color: #2e7d32; font-weight: 600; }
+    .summary .negative { color: #c62828; font-weight: 600; }
+
+    .btn-row { display: flex; gap: 12px; justify-content: flex-end; margin-bottom: 20px; }
+    .btn { padding: 10px 22px; border-radius: 8px; border: none; cursor: pointer; font-size: 13px; font-weight: 600; transition: opacity 0.2s; }
+    .btn:hover { opacity: 0.9; }
+    .btn-accent { background: var(--accent); color: #fff; }
+    .btn-warm { background: var(--warm); color: #fff; }
+    .btn-outline { background: var(--card); color: var(--primary); border: 1px solid var(--border); }
+    .footer { text-align: center; font-size: 11px; color: var(--text-muted); padding-bottom: 24px; }
+
+    @media print { .no-print { display: none !important; } body { background: #fff; } .container { padding: 12px; } }
+    @media (max-width: 900px) { .panels, .kpi-row, .panel-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div>
+      <h1>Franchise Growth Planner</h1>
+      <p>Szenario-Vergleich für Ihr Franchise-Wachstum</p>
+    </div>
+    <div class="header-brand">
+      <div class="controls no-print">
+        <label>Ansicht:</label>
+        <select id="viewMode" onchange="renderPanels();update();">
+          <option value="both">Beide Szenarien vergleichen</option>
+          <option value="0">Nur Szenario 1</option>
+          <option value="1">Nur Szenario 2</option>
+        </select>
+        <label style="margin-left:8px;">Zeitraum:</label>
+        <select id="horizon" onchange="onHorizonChange()">
+          <option value="6">6 Monate</option>
+          <option value="12">1 Jahr</option>
+          <option value="18">18 Monate</option>
+          <option value="24">2 Jahre</option>
+          <option value="36" selected>3 Jahre</option>
+          <option value="48">4 Jahre</option>
+          <option value="60">5 Jahre</option>
+          <option value="84">7 Jahre</option>
+          <option value="120">10 Jahre</option>
+          <option value="custom">Benutzerdefiniert (Datum)...</option>
+        </select>
+        <div id="dateRange" class="date-range">
+          <label style="font-size:12px;">Von:</label>
+          <input type="date" id="dateStart" onchange="applyDateRange()">
+          <label style="font-size:12px;">Bis:</label>
+          <input type="date" id="dateEnd" onchange="applyDateRange()">
+        </div>
+      </div>
+      <!-- CRYOPOINT Logo (original SVG) -->
+      <svg viewBox="0 0 2000 467" style="height:44px;width:auto;flex-shrink:0;" xmlns="http://www.w3.org/2000/svg">
+        <g><path d="M421.35,372.26c-42.27,57.95-111.13,94.77-188.17,94.77C104.31,467.02,0,362.71,0,233.85S104.31,0,233.17,0c77.04,0,145.9,37.5,188.17,95.44l-80.45,51.82c-30-27.27-63.41-44.99-107.72-44.99-72.27,0-130.9,59.32-130.9,131.58s58.64,130.91,130.9,130.91c44.31,0,72.27-14.33,107.72-44.32l80.45,51.81Z" fill="#002343"/><path d="M175.58,233.51c0-31.89,25.86-57.75,57.75-57.75s57.75,25.86,57.75,57.75-25.85,57.75-57.75,57.75-57.75-25.86-57.75-57.75" fill="#00b2ea"/></g>
+        <g><path d="M668.52,266.41v34.38c0,41.41-20.77,65.07-60.82,65.07s-60.82-23.66-60.82-65.07v-134.56c0-41.41,20.77-65.07,60.82-65.07s60.82,23.66,60.82,65.07v25.14h-38.57v-27.73c0-18.48-8.16-25.51-21.14-25.51s-21.14,7.03-21.14,25.51v139.74c0,18.48,8.16,25.14,21.14,25.14s21.14-6.65,21.14-25.14v-36.97h38.57Z" fill="#002343"/><path d="M809.08,362.9c-2.22-6.66-3.71-10.72-3.71-31.79v-40.67c0-24.03-8.16-32.9-26.7-32.9h-14.09v105.36h-40.8V104.12h61.57c42.28,0,60.45,19.59,60.45,59.52v20.33c0,26.62-8.53,44-26.7,52.5,20.39,8.5,27.07,28.1,27.07,55.08v39.93c0,12.57.37,21.81,4.45,31.42h-41.54ZM764.58,141.09v79.48h15.94c15.2,0,24.48-6.66,24.48-27.36v-25.51c0-18.48-6.31-26.62-20.77-26.62h-19.65Z" fill="#002343"/><polygon points="937.78 277.13 886.23 104.12 928.88 104.12 960.03 222.05 991.19 104.12 1030.13 104.12 978.58 277.13 978.58 362.9 937.78 362.9 937.78 277.13" fill="#002343"/><path d="M1067.96,166.23c0-41.41,21.88-65.07,61.94-65.07s61.94,23.66,61.94,65.07v134.56c0,41.41-21.88,65.07-61.94,65.07s-61.94-23.66-61.94-65.07v-134.56ZM1108.76,303.38c0,18.49,8.15,25.51,21.14,25.51s21.14-7.03,21.14-25.51v-139.74c0-18.48-8.16-25.51-21.14-25.51s-21.14,7.03-21.14,25.51v139.74Z" fill="#002343"/><path d="M1369.49,168.07v33.65c0,41.4-20.03,63.95-60.82,63.95h-19.29v97.23h-40.8V104.12h60.09c40.8,0,60.82,22.55,60.82,63.96M1289.39,141.09v87.61h19.29c12.98,0,20.03-5.91,20.03-24.4v-38.82c0-18.48-7.05-24.4-20.03-24.4h-19.29Z" fill="#002343"/><path d="M1415.49,166.23c0-41.41,21.88-65.07,61.93-65.07s61.94,23.66,61.94,65.07v134.56c0,41.41-21.88,65.07-61.94,65.07s-61.93-23.66-61.93-65.07v-134.56ZM1456.28,303.38c0,18.49,8.16,25.51,21.14,25.51s21.14-7.03,21.14-25.51v-139.74c0-18.48-8.16-25.51-21.14-25.51s-21.14,7.03-21.14,25.51v139.74Z" fill="#002343"/><rect x="1596.11" y="104.12" width="40.8" height="258.79" fill="#002343"/><polygon points="1733.33 175.47 1733.33 362.9 1696.62 362.9 1696.62 104.12 1747.8 104.12 1789.71 259.02 1789.71 104.12 1826.05 104.12 1826.05 362.9 1784.15 362.9 1733.33 175.47" fill="#002343"/><polygon points="1873.9 104.12 2000 104.12 2000 141.09 1957.34 141.09 1957.34 362.9 1916.55 362.9 1916.55 141.09 1873.9 141.09 1873.9 104.12" fill="#002343"/></g>
+      </svg>
+    </div>
+  </div>
+
+  <div class="kpi-row" id="kpiRow"></div>
+  <div class="panels no-print" id="panels"></div>
+
+  <div class="chart-area" id="chartArea">
+    <div class="chart-header">
+      <h3 id="chartTitle">Gesamtumsatz</h3>
+      <select id="chartSelect" onchange="updateChart()">
+        <option value="totalRev" selected>Gesamtumsatz / Monat</option>
+        <option value="cumRev">Kumulierter Gesamtumsatz</option>
+        <option value="locations">Standortentwicklung</option>
+        <option value="franchise">Franchise-Einnahmen / Monat</option>
+        <option value="cumFranchise">Kum. Franchise-Einnahmen</option>
+        <option value="costs">Kosten / Monat</option>
+        <option value="profit">Ergebnis (Einnahmen − Kosten)</option>
+        <option value="cumProfit">Kum. Ergebnis</option>
+        <option value="centerRev">Center-Umsatz / Monat</option>
+        <option value="sisRev">Shop-in-Shop-Umsatz / Monat</option>
+      </select>
+    </div>
+    <div class="chart-canvas-wrap"><canvas id="mainChart"></canvas></div>
+  </div>
+
+  <div class="summary" id="summary"></div>
+
+  <div class="btn-row no-print">
+    <button class="btn btn-accent" onclick="exportCSV()">Excel-Export (CSV)</button>
+    <button class="btn btn-warm" onclick="window.print()">Als PDF drucken</button>
+    <button class="btn btn-outline" onclick="resetDefaults()">Zurücksetzen</button>
+  </div>
+  <div class="footer" style="border-top:1px solid var(--border);padding-top:16px;margin-top:8px;">
+    <p style="margin-bottom:4px;">Alle Werte sind Netto-Angaben. Ergebnis = Franchise-Einnahmen − Kosten Zentrale.</p>
+    <p style="font-weight:600;color:var(--primary);">&copy; Cryopoint Franchise GmbH</p>
+  </div>
+</div>
+
+<script>
+/* ═══ STATE ═══ */
+const DEFAULTS = [
+  {
+    name: "Konservativ",
+    center: { entryFee: 7500, rev: 25000, newPM: 1, feePct: 7.5 },
+    sis: { entryFee: 7500, rev: 15000, newPM: 1, fixFee: 1200 },
+    ramp: { startPct: 50, months: 6 },
+    costs: { hqMonthly: 15000, perOpening: 5000, perLocMonthly: 500, marketingPct: 2 }
+  },
+  {
+    name: "Optimistisch",
+    center: { entryFee: 7500, rev: 28000, newPM: 2, feePct: 7.5 },
+    sis: { entryFee: 7500, rev: 18000, newPM: 2, fixFee: 1200 },
+    ramp: { startPct: 50, months: 4 },
+    costs: { hqMonthly: 20000, perOpening: 5000, perLocMonthly: 500, marketingPct: 2 }
+  }
+];
+
+let scenarios = JSON.parse(JSON.stringify(DEFAULTS));
+let mainChartInstance = null;
+let currentMonths = 36;
+
+/* Chart colors matching the new scheme */
+const S1_COLOR = "#00AEEF"; /* Pantone 2995 */
+const S2_COLOR = "#AF8A54"; /* RAL 1011 */
+
+function getViewMode() { return document.getElementById("viewMode").value; }
+function getVisibleIndices() {
+  const m = getViewMode();
+  return m === "both" ? [0, 1] : [Number(m)];
+}
+
+function onHorizonChange() {
+  const sel = document.getElementById("horizon");
+  const dateDiv = document.getElementById("dateRange");
+  if (sel.value === "custom") {
+    /* Pre-fill dates: today + 3 years */
+    const today = new Date();
+    const end = new Date(today); end.setMonth(end.getMonth() + 36);
+    document.getElementById("dateStart").value = today.toISOString().slice(0, 10);
+    document.getElementById("dateEnd").value = end.toISOString().slice(0, 10);
+    dateDiv.classList.add("visible");
+  } else {
+    dateDiv.classList.remove("visible");
+    currentMonths = Number(sel.value);
+    update();
+  }
+}
+
+function applyDateRange() {
+  const s = document.getElementById("dateStart").value;
+  const e = document.getElementById("dateEnd").value;
+  if (!s || !e) return;
+  const start = new Date(s);
+  const end = new Date(e);
+  if (end <= start) return;
+  const diffMs = end - start;
+  const months = Math.max(1, Math.round(diffMs / (1000 * 60 * 60 * 24 * 30.44)));
+  currentMonths = months;
+  update();
+}
+
+/* ═══ FORMATTING ═══ */
+const fmt = n => new Intl.NumberFormat("de-DE").format(Math.round(n));
+const fmtEur = n => fmt(n) + " \u20AC";
+const tickFmt = v => {
+  if (Math.abs(v) >= 1000000) return (v/1000000).toFixed(1) + "M";
+  if (Math.abs(v) >= 1000) return Math.round(v/1000) + "k";
+  return v;
+};
+
+/* ═══ CALCULATION ═══ */
+function calc(s, months) {
+  const rows = [];
+  let cumRev=0, cumEntry=0, cumOngoing=0, cumCost=0;
+  for (let m = 1; m <= months; m++) {
+    const cCnt = m * s.center.newPM;
+    const sCnt = m * s.sis.newPM;
+    const totalLoc = cCnt + sCnt;
+    const newThisMonth = s.center.newPM + s.sis.newPM;
+    let cRev = 0;
+    for (let i = 1; i <= m; i++) {
+      const age = m - i;
+      const ramp = Math.min(1, (s.ramp.startPct + (100 - s.ramp.startPct) * age / Math.max(1, s.ramp.months)) / 100);
+      cRev += s.center.newPM * s.center.rev * ramp;
+    }
+    let sRev = 0;
+    for (let i = 1; i <= m; i++) {
+      const age = m - i;
+      const ramp = Math.min(1, (s.ramp.startPct + (100 - s.ramp.startPct) * age / Math.max(1, s.ramp.months)) / 100);
+      sRev += s.sis.newPM * s.sis.rev * ramp;
+    }
+    const totRev = cRev + sRev;
+    const entry = s.center.newPM * s.center.entryFee + s.sis.newPM * s.sis.entryFee;
+    const cOng = cRev * s.center.feePct / 100;
+    const sOng = sCnt * s.sis.fixFee;
+    const ongoing = cOng + sOng;
+    const franchise = entry + ongoing;
+    const costHQ = s.costs.hqMonthly;
+    const costOpening = newThisMonth * s.costs.perOpening;
+    const costPerLoc = totalLoc * s.costs.perLocMonthly;
+    const costMarketing = totRev * s.costs.marketingPct / 100;
+    const totalCost = costHQ + costOpening + costPerLoc + costMarketing;
+    const profit = franchise - totalCost;
+    cumRev += totRev; cumEntry += entry; cumOngoing += ongoing; cumCost += totalCost;
+    rows.push({
+      m, cCnt, sCnt, loc: totalLoc,
+      cRev: Math.round(cRev), sRev: Math.round(sRev), totRev: Math.round(totRev),
+      entry: Math.round(entry), ongoing: Math.round(ongoing), franchise: Math.round(franchise),
+      totalCost: Math.round(totalCost), profit: Math.round(profit),
+      cumRev: Math.round(cumRev), cumEntry: Math.round(cumEntry),
+      cumOngoing: Math.round(cumOngoing), cumFran: Math.round(cumEntry + cumOngoing),
+      cumCost: Math.round(cumCost), cumProfit: Math.round(cumEntry + cumOngoing - cumCost)
+    });
+  }
+  return rows;
+}
+
+/* ═══ SLIDER ═══ */
+function sl(idx, section, key, label, min, max, step, suffix) {
+  const val = scenarios[idx][section][key];
+  const id = `s${idx}_${section}_${key}`;
+  return `<div class="slider-row">
+    <label>${label}</label>
+    <input type="range" id="${id}_r" min="${min}" max="${max}" step="${step}" value="${val}" oninput="setVal(${idx},'${section}','${key}',Number(this.value))">
+    <input type="number" id="${id}_n" min="${min}" max="${max}" step="${step}" value="${val}" oninput="setVal(${idx},'${section}','${key}',Number(this.value))">
+    <span class="suffix">${suffix}</span>
+  </div>`;
+}
+
+function setVal(idx, section, key, val) {
+  if (isNaN(val)) return;
+  scenarios[idx][section][key] = val;
+  const id = `s${idx}_${section}_${key}`;
+  const r = document.getElementById(id+"_r");
+  const n = document.getElementById(id+"_n");
+  if (r) r.value = val;
+  if (n) n.value = val;
+  update();
+}
+
+/* ═══ RENDER PANELS ═══ */
+function renderPanels() {
+  const vis = getVisibleIndices();
+  const el = document.getElementById("panels");
+  el.style.gridTemplateColumns = vis.length === 1 ? "1fr" : "1fr 1fr";
+  el.innerHTML = vis.map(idx => {
+    const s = scenarios[idx];
+    const cls = idx === 0 ? "panel-s1" : "panel-s2";
+    const color = idx === 0 ? "var(--accent)" : "var(--warm)";
+    return `
+    <div class="panel ${cls}">
+      <input class="panel-title" value="${s.name}" style="color:${color}" oninput="scenarios[${idx}].name=this.value;update()">
+      <div class="panel-grid">
+        <div>
+          <div class="section-head">Center</div>
+          ${sl(idx,"center","entryFee","Einstiegsgebühr",0,50000,500,"\u20AC")}
+          ${sl(idx,"center","rev","Monatsumsatz",0,150000,1000,"\u20AC")}
+          ${sl(idx,"center","newPM","Neue / Monat",0,10,1,"")}
+          ${sl(idx,"center","feePct","Lauf. Gebühr",0,20,0.5,"%")}
+        </div>
+        <div>
+          <div class="section-head">Shop-in-Shop</div>
+          ${sl(idx,"sis","entryFee","Einstiegsgebühr",0,50000,500,"\u20AC")}
+          ${sl(idx,"sis","rev","Monatsumsatz",0,150000,1000,"\u20AC")}
+          ${sl(idx,"sis","newPM","Neue / Monat",0,10,1,"")}
+          ${sl(idx,"sis","fixFee","Fixgebühr / Mon.",0,5000,100,"\u20AC")}
+        </div>
+      </div>
+      <div class="panel-grid" style="margin-top:12px;">
+        <div>
+          <div class="section-head">Hochlauf neue Standorte</div>
+          ${sl(idx,"ramp","startPct","Start-Umsatz",0,100,5,"%")}
+          ${sl(idx,"ramp","months","Monate bis 100%",1,24,1,"")}
+        </div>
+        <div>
+          <div class="section-head">Kosten Franchise-Zentrale</div>
+          ${sl(idx,"costs","hqMonthly","Fixkosten / Mon.",0,100000,1000,"\u20AC")}
+          ${sl(idx,"costs","perOpening","Kosten / Eröffnung",0,30000,500,"\u20AC")}
+          ${sl(idx,"costs","perLocMonthly","Kosten / Standort",0,5000,50,"\u20AC")}
+          ${sl(idx,"costs","marketingPct","Marketing-Budget",0,10,0.5,"%")}
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+/* ═══ RENDER KPIs ═══ */
+function renderKPIs(d1, d2) {
+  const vis = getVisibleIndices();
+  const allData = [d1, d2];
+  const colors = [S1_COLOR, S2_COLOR];
+  const items = [
+    { label: "Standorte (Ende)", key: "loc", eur: false },
+    { label: "Kum. Umsatz", key: "cumRev", eur: true },
+    { label: "Franchise-Einnahmen", key: "cumFran", eur: true },
+    { label: "Kum. Ergebnis", key: "cumProfit", eur: true }
+  ];
+  document.getElementById("kpiRow").innerHTML = items.map(item => {
+    const vals = vis.map(idx => {
+      const last = allData[idx][allData[idx].length-1];
+      return `<div class="kpi-val" style="color:${colors[idx]}">${item.eur ? fmtEur(last[item.key]) : fmt(last[item.key])}</div>`;
+    });
+    return `<div class="kpi-card"><div class="kpi-label">${item.label}</div><div class="kpi-values">${vals.join('<div class="kpi-sep"></div>')}</div></div>`;
+  }).join("");
+}
+
+/* ═══ CHART CONFIG ═══ */
+const CHART_CONFIGS = {
+  totalRev:     { title: "Gesamtumsatz / Monat", key: "totRev", fmt: "eur" },
+  cumRev:       { title: "Kumulierter Gesamtumsatz", key: "cumRev", fmt: "eur" },
+  locations:    { title: "Standortentwicklung", key: "loc", fmt: "num" },
+  franchise:    { title: "Franchise-Einnahmen / Monat", key: "franchise", fmt: "eur" },
+  cumFranchise: { title: "Kum. Franchise-Einnahmen", key: "cumFran", fmt: "eur" },
+  costs:        { title: "Kosten / Monat", key: "totalCost", fmt: "eur" },
+  profit:       { title: "Ergebnis (Einnahmen \u2212 Kosten) / Monat", key: "profit", fmt: "eur" },
+  cumProfit:    { title: "Kumuliertes Ergebnis", key: "cumProfit", fmt: "eur" },
+  centerRev:    { title: "Center-Umsatz / Monat", key: "cRev", fmt: "eur" },
+  sisRev:       { title: "Shop-in-Shop-Umsatz / Monat", key: "sRev", fmt: "eur" }
+};
+
+/* ═══ RENDER CHART ═══ */
+function renderChart(d1, d2) {
+  if (mainChartInstance) { mainChartInstance.destroy(); mainChartInstance = null; }
+  const vis = getVisibleIndices();
+  const allData = [d1, d2];
+  const allColors = [S1_COLOR, S2_COLOR];
+  const sel = document.getElementById("chartSelect").value;
+  const cfg = CHART_CONFIGS[sel];
+  document.getElementById("chartTitle").textContent = cfg.title;
+
+  /* Generate month labels with date if using date range */
+  const startDate = document.getElementById("dateStart").value;
+  let labels;
+  if (startDate && document.getElementById("horizon").value === "custom") {
+    const sd = new Date(startDate);
+    labels = d1.map(r => {
+      const d = new Date(sd); d.setMonth(d.getMonth() + r.m - 1);
+      return d.toLocaleDateString("de-DE", { month: "short", year: "2-digit" });
+    });
+  } else {
+    labels = d1.map(r => "M" + r.m);
+  }
+
+  const datasets = vis.map(i => ({
+    label: scenarios[i].name,
+    data: allData[i].map(r => r[cfg.key]),
+    borderColor: allColors[i],
+    backgroundColor: allColors[i] + (vis.length === 1 ? "30" : "10"),
+    borderWidth: 2.5, pointRadius: 0, tension: 0.3, fill: vis.length === 1
+  }));
+
+  const isEur = cfg.fmt === "eur";
+  mainChartInstance = new Chart(document.getElementById("mainChart"), {
+    type: "line",
+    data: { labels, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: { labels: { font: { size: 12 }, usePointStyle: true, padding: 20 } },
+        tooltip: { callbacks: { label: ctx => ctx.dataset.label + ": " + (isEur ? fmtEur(ctx.parsed.y) : fmt(ctx.parsed.y)) } }
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 10 }, maxTicksLimit: 14 } },
+        y: { grid: { color: "#ede6d8" }, ticks: { font: { size: 10 }, callback: v => isEur ? tickFmt(v) : v } }
+      }
+    }
+  });
+}
+
+function updateChart() {
+  const d1 = calc(scenarios[0], currentMonths);
+  const d2 = calc(scenarios[1], currentMonths);
+  renderChart(d1, d2);
+}
+
+/* ═══ RENDER SUMMARY ═══ */
+function renderSummary(d1, d2, months) {
+  const vis = getVisibleIndices();
+  const allData = [d1, d2];
+  const colors = [S1_COLOR, S2_COLOR];
+  const sumVals = [0,1].map(idx => {
+    const d = allData[idx]; const last = d[d.length-1];
+    return { ...last, cumCRev: d.reduce((s,r) => s+r.cRev, 0), cumSRev: d.reduce((s,r) => s+r.sRev, 0) };
+  });
+  const metrics = [
+    { label: "Standorte gesamt", key: "loc", eur: false },
+    { label: "\u00A0\u00A0\u00A0 davon Center", key: "cCnt", eur: false },
+    { label: "\u00A0\u00A0\u00A0 davon Shop-in-Shop", key: "sCnt", eur: false },
+    { label: "Kum. Standort-Umsatz", key: "cumRev", eur: true },
+    { label: "\u00A0\u00A0\u00A0 davon Center", key: "cumCRev", eur: true },
+    { label: "\u00A0\u00A0\u00A0 davon Shop-in-Shop", key: "cumSRev", eur: true },
+    { label: "Kum. Einstiegsgebühren", key: "cumEntry", eur: true },
+    { label: "Kum. laufende Gebühren", key: "cumOngoing", eur: true },
+    { label: "Franchise-Einnahmen gesamt", key: "cumFran", eur: true, bold: false },
+    { label: "Kum. Kosten Zentrale", key: "cumCost", eur: true },
+    { label: "Ergebnis (Einnahmen \u2212 Kosten)", key: "cumProfit", eur: true, bold: true }
+  ];
+  const showDiff = vis.length === 2;
+  const yrs = months / 12;
+  const zeitraumText = months % 12 === 0 && months >= 12 ? `${yrs} ${yrs === 1 ? 'Jahr' : 'Jahren'}` : `${months} Monaten`;
+  const headerCols = vis.map(i => `<th style="color:${colors[i]}">${scenarios[i].name}</th>`).join("");
+  document.getElementById("summary").innerHTML = `
+    <h3>Zusammenfassung nach ${zeitraumText}</h3>
+    <table>
+      <thead><tr><th>Kennzahl</th>${headerCols}${showDiff ? '<th>Differenz</th>' : ''}</tr></thead>
+      <tbody>${metrics.map(m => {
+        const vals = vis.map(i => ({ v: sumVals[i][m.key], f: m.eur ? fmtEur(sumVals[i][m.key]) : fmt(sumVals[i][m.key]) }));
+        let diffCell = '';
+        if (showDiff) {
+          const diff = vals[1].v - vals[0].v;
+          diffCell = `<td class="${diff >= 0 ? 'positive' : 'negative'}">${diff >= 0 ? '+' : ''}${m.eur ? fmtEur(diff) : fmt(diff)}</td>`;
+        }
+        return `<tr class="${m.bold ? 'bold' : ''}"><td>${m.label}</td>${vals.map(v => `<td>${v.f}</td>`).join('')}${diffCell}</tr>`;
+      }).join("")}</tbody>
+    </table>`;
+}
+
+/* ═══ CSV EXPORT ═══ */
+function exportCSV() {
+  const months = currentMonths;
+  const d1 = calc(scenarios[0], months);
+  const d2 = calc(scenarios[1], months);
+  const vis = getVisibleIndices();
+  const allData = [d1, d2];
+  let headers = ["Monat"];
+  vis.forEach(i => {
+    const n = scenarios[i].name;
+    headers.push(n+" Standorte", n+" Center", n+" SiS", n+" Umsatz", n+" Center-Umsatz", n+" SiS-Umsatz",
+      n+" Einstiegsgeb.", n+" Lauf. Geb.", n+" Franchise-Einnahmen", n+" Kosten", n+" Ergebnis",
+      n+" Kum. Umsatz", n+" Kum. Franchise", n+" Kum. Kosten", n+" Kum. Ergebnis");
+  });
+  const rows = d1.map((_, mi) => {
+    let row = [mi+1];
+    vis.forEach(i => {
+      const r = allData[i][mi];
+      row.push(r.loc, r.cCnt, r.sCnt, r.totRev, r.cRev, r.sRev, r.entry, r.ongoing, r.franchise, r.totalCost, r.profit, r.cumRev, r.cumFran, r.cumCost, r.cumProfit);
+    });
+    return row;
+  });
+  const csv = "\uFEFF" + [headers.join(";"), ...rows.map(r => r.join(";"))].join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a"); a.href = url;
+  a.download = "cryopoint-franchise-forecast-" + currentMonths + "m.csv";
+  a.click(); URL.revokeObjectURL(url);
+}
+
+/* ═══ RESET ═══ */
+function resetDefaults() {
+  scenarios = JSON.parse(JSON.stringify(DEFAULTS));
+  document.getElementById("horizon").value = "36";
+  document.getElementById("dateRange").classList.remove("visible");
+  currentMonths = 36;
+  renderPanels();
+  update();
+}
+
+/* ═══ UPDATE ═══ */
+function update() {
+  const months = currentMonths;
+  const d1 = calc(scenarios[0], months);
+  const d2 = calc(scenarios[1], months);
+  const sel = document.getElementById("viewMode");
+  sel.options[1].text = "Nur " + scenarios[0].name;
+  sel.options[2].text = "Nur " + scenarios[1].name;
+  renderKPIs(d1, d2);
+  renderChart(d1, d2);
+  renderSummary(d1, d2, months);
+}
+
+/* ═══ INIT ═══ */
+renderPanels();
+update();
+</script>
+</body>
+</html>
